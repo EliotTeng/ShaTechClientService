@@ -1,0 +1,19 @@
+{
+  "name": "shatech-google-login",
+  "version": "1.0.0",
+  "description": "示範 Google OAuth2 登入（Express + Passport）",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "keywords": ["google", "oauth2", "passport", "express"],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "express": "^4.18.2",
+    "express-session": "^1.17.3",
+    "passport": "^0.6.0",
+    "passport-google-oauth20": "^2.0.0",
+    "dotenv": "^16.2.1"
+  }
+}
