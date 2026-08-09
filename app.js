@@ -59,7 +59,29 @@ function createInMemoryOrderStore() {
   };
 }
 
-function layout(title, content) {
+function renderAccountMenu(user) {
+  if (!user) return '';
+  const displayName = escapeHtml(user.displayName || 'ShaTech 會員');
+  const photo = user.photos?.[0]?.value;
+  const icon = photo
+    ? `<img src="${escapeHtml(photo)}" width="38" height="38" alt="${displayName}的大頭貼">`
+    : `<span class="profile-fallback" aria-hidden="true">${displayName.slice(0, 1).toUpperCase()}</span>`;
+
+  return `
+    <details class="profile-menu position-relative">
+      <summary class="profile-trigger" aria-label="會員選單">${icon}</summary>
+      <div class="profile-dropdown bg-white border rounded-3 shadow p-2">
+        <p class="small text-secondary px-2 pt-2 mb-2">${displayName}</p>
+        <a class="dropdown-item rounded-2" href="/profile">會員資料</a>
+        <form method="post" action="/logout">
+          <button class="dropdown-item rounded-2 text-danger" type="submit">登出</button>
+        </form>
+      </div>
+    </details>
+  `;
+}
+
+function layout(title, content, user) {
   return `<!doctype html>
 <html lang="zh-Hant">
   <head>
@@ -72,19 +94,32 @@ function layout(title, content) {
       .navbar-brand img { border-radius: .65rem; object-fit: cover; }
       .product-card { height: 100%; border: 0; border-radius: 1rem; box-shadow: 0 .5rem 1.5rem rgba(28, 48, 85, .08); }
       .price { color: #176b57; font-size: 1.25rem; font-weight: 700; }
+      .profile-menu summary { list-style: none; }
+      .profile-menu summary::-webkit-details-marker { display: none; }
+      .profile-trigger { cursor: pointer; border: 2px solid #dbe5f2; border-radius: 50%; width: 42px; height: 42px; overflow: hidden; display: grid; place-items: center; }
+      .profile-trigger img { width: 100%; height: 100%; object-fit: cover; }
+      .profile-fallback { width: 100%; height: 100%; display: grid; place-items: center; color: #fff; background: #176b57; font-weight: 700; }
+      .profile-dropdown { position: absolute; right: 0; top: calc(100% + .65rem); min-width: 12rem; z-index: 20; }
+      .chat-panel { max-width: 52rem; margin: 0 auto; }
+      .chat-messages { min-height: 22rem; max-height: 55vh; overflow-y: auto; }
+      .chat-message { max-width: 82%; white-space: pre-wrap; }
+      .chat-message.user { margin-left: auto; background: #0d6efd; color: #fff; }
+      .chat-message.assistant { background: #eef3f8; }
     </style>
   </head>
   <body>
     <nav class="navbar navbar-expand bg-white border-bottom">
-      <div class="container py-2">
+      <div class="container py-2 flex-wrap gap-2">
         <a class="navbar-brand fw-bold d-flex align-items-center gap-2" href="/products">
           <img src="/images/ShaTechLogo.jpg" width="42" height="42" alt="ShaTech Logo">
           ShaTech 商城
         </a>
-        <div class="d-flex gap-2">
+        <div class="d-flex flex-wrap justify-content-end gap-2">
           <a class="btn btn-outline-primary" href="/products">商品</a>
           <a class="btn btn-outline-primary" href="/cart">購物車</a>
           <a class="btn btn-outline-secondary" href="/orders">訂單</a>
+          <a class="btn btn-outline-success" href="/support">AI 客服</a>
+          ${renderAccountMenu(user)}
         </div>
       </div>
     </nav>
@@ -93,7 +128,7 @@ function layout(title, content) {
 </html>`;
 }
 
-function renderProducts() {
+function renderProducts(user) {
   const cards = products.map(product => `
     <div class="col">
       <article class="card product-card">
@@ -117,7 +152,7 @@ function renderProducts() {
       <p class="lead text-secondary">瀏覽商品、加入購物車並追蹤訂單進度。</p>
     </div>
     <div class="row row-cols-1 row-cols-md-3 g-4">${cards}</div>
-  `);
+  `, user);
 }
 
 function renderHome(user) {
@@ -125,7 +160,7 @@ function renderHome(user) {
     <p class="lead text-secondary">歡迎回來，${escapeHtml(user.displayName || 'ShaTech 會員')}。</p>
     <a class="btn btn-outline-primary btn-lg" href="/profile">會員資料</a>
     <a class="btn btn-outline-secondary btn-lg" href="/orders">查看訂單</a>
-    <a class="btn btn-outline-danger btn-lg" href="/logout">登出</a>
+    <form method="post" action="/logout"><button class="btn btn-outline-danger btn-lg" type="submit">登出</button></form>
   ` : `
     <p class="lead text-secondary">使用 Google 帳號登入後，即可送出訂單並查詢進度。</p>
     <a class="btn btn-outline-danger btn-lg" href="/auth/google">用 Google 登入</a>
@@ -141,7 +176,7 @@ function renderHome(user) {
         ${accountActions}
       </div>
     </section>
-  `);
+  `, user);
 }
 
 function getCartItems(cart = {}) {
@@ -151,7 +186,7 @@ function getCartItems(cart = {}) {
   });
 }
 
-function renderCart(cart) {
+function renderCart(cart, user) {
   const items = getCartItems(cart);
   if (items.length === 0) {
     return layout('購物車', `
@@ -160,7 +195,7 @@ function renderCart(cart) {
         <p class="text-secondary">先挑選一件適合你的商品吧。</p>
         <a class="btn btn-primary" href="/products">瀏覽商品</a>
       </div>
-    `);
+    `, user);
   }
 
   const total = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
@@ -190,10 +225,10 @@ function renderCart(cart) {
         </div>
       </div>
     </div>
-  `);
+  `, user);
 }
 
-function renderOrders(orders, query = '') {
+function renderOrders(orders, query = '', user) {
   const normalizedQuery = query.trim().toUpperCase();
   const visibleOrders = normalizedQuery
     ? orders.filter(order => order.id === normalizedQuery)
@@ -229,7 +264,7 @@ function renderOrders(orders, query = '') {
         <tbody>${result}</tbody>
       </table>
     </div>
-  `);
+  `, user);
 }
 
 function renderProfile(user) {
@@ -252,12 +287,77 @@ function renderProfile(user) {
           </dl>
           <div class="d-flex gap-2">
             <a class="btn btn-primary" href="/orders">查看訂單</a>
-            <a class="btn btn-outline-danger" href="/logout">登出</a>
+            <form method="post" action="/logout"><button class="btn btn-outline-danger" type="submit">登出</button></form>
           </div>
         </div>
       </div>
     </div>
-  `);
+  `, user);
+}
+
+function renderSupport(user, history = []) {
+  const conversation = history.map(message => {
+    const role = message.role === 'user' ? 'user' : 'assistant';
+    return `<div class="chat-message ${role} rounded-3 p-3 mb-3">${escapeHtml(message.content)}</div>`;
+  }).join('');
+
+  return layout('AI 客戶服務', `
+    <section class="chat-panel">
+      <div class="mb-4 text-center">
+        <p class="text-success fw-semibold mb-2">SHA TECH SUPPORT</p>
+        <h1 class="h2">AI 客戶服務</h1>
+        <p class="text-secondary">詢問商品、購物車、登入方式或訂單查詢等本站問題。</p>
+      </div>
+      <div class="bg-white rounded-4 shadow-sm overflow-hidden">
+        <div id="chat-messages" class="chat-messages p-4" aria-live="polite">
+          <div class="chat-message assistant rounded-3 p-3 mb-3">你好！我是 ShaTech AI 客服，有什麼本站相關問題可以協助你？</div>
+          ${conversation}
+        </div>
+        <form id="chat-form" class="border-top p-3 d-flex gap-2">
+          <label class="visually-hidden" for="chat-input">你的問題</label>
+          <input id="chat-input" class="form-control" name="message" maxlength="1000" placeholder="請輸入你的問題" required autocomplete="off">
+          <button id="chat-submit" class="btn btn-success text-nowrap" type="submit">傳送</button>
+        </form>
+      </div>
+    </section>
+    <script>
+      const form = document.getElementById('chat-form');
+      const input = document.getElementById('chat-input');
+      const submit = document.getElementById('chat-submit');
+      const messages = document.getElementById('chat-messages');
+
+      function appendMessage(role, text) {
+        const message = document.createElement('div');
+        message.className = 'chat-message ' + role + ' rounded-3 p-3 mb-3';
+        message.textContent = text;
+        messages.appendChild(message);
+        messages.scrollTop = messages.scrollHeight;
+      }
+
+      form.addEventListener('submit', async event => {
+        event.preventDefault();
+        const text = input.value.trim();
+        if (!text) return;
+        appendMessage('user', text);
+        input.value = '';
+        submit.disabled = true;
+        try {
+          const response = await fetch('/api/support/chat', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ message: text }),
+          });
+          const result = await response.json();
+          appendMessage('assistant', response.ok ? result.reply : (result.error || '客服暫時無法回覆，請稍後再試。'));
+        } catch {
+          appendMessage('assistant', '客服暫時無法回覆，請稍後再試。');
+        } finally {
+          submit.disabled = false;
+          input.focus();
+        }
+      });
+    </script>
+  `, user);
 }
 
 function requireSameOrigin(req, res, next) {
@@ -273,16 +373,45 @@ function requireSameOrigin(req, res, next) {
   return res.status(403).send('不允許跨網站送出表單');
 }
 
+function createIpRateLimiter({ maxRequestsPerIp, windowMs, maxTrackedIps = 10_000 }) {
+  const requestTimesByIp = new Map();
+  return (ip, now) => {
+    const recentRequests = (requestTimesByIp.get(ip) || [])
+      .filter(timestamp => now - timestamp < windowMs);
+    if (recentRequests.length >= maxRequestsPerIp) return false;
+
+    requestTimesByIp.delete(ip);
+    requestTimesByIp.set(ip, [...recentRequests, now]);
+    if (requestTimesByIp.size > maxTrackedIps) {
+      requestTimesByIp.delete(requestTimesByIp.keys().next().value);
+    }
+    return true;
+  };
+}
+
 function createApp(options = {}) {
   const resolveUser = options.resolveUser || (req => req.user);
   const orderStore = options.orderStore || createInMemoryOrderStore();
+  const aiSupport = options.aiSupport;
+  const supportRateLimit = {
+    maxRequests: 20,
+    maxRequestsPerIp: 60,
+    windowMs: 10 * 60 * 1000,
+    ...options.supportRateLimit,
+  };
+  const allowSupportRequestFromIp = createIpRateLimiter(supportRateLimit);
   const isProduction = options.isProduction ?? process.env.NODE_ENV === 'production';
   const sessionSecret = options.sessionSecret || process.env.SESSION_SECRET;
+  const sessionMaxAge = options.sessionMaxAge || 7 * 24 * 60 * 60 * 1000;
+  const configuredTrustProxy = options.trustProxy ?? process.env.TRUST_PROXY ?? (isProduction ? 1 : false);
+  const trustProxy = typeof configuredTrustProxy === 'string' && /^\d+$/.test(configuredTrustProxy)
+    ? Number(configuredTrustProxy)
+    : configuredTrustProxy;
   if (isProduction && !sessionSecret) {
     throw new Error('SESSION_SECRET is required in production');
   }
   const app = express();
-  if (isProduction) app.set('trust proxy', 1);
+  if (trustProxy !== false) app.set('trust proxy', trustProxy);
   app.use(express.static(path.join(__dirname, 'public')));
   app.use(express.urlencoded({ extended: false }));
   app.use(express.json());
@@ -290,7 +419,8 @@ function createApp(options = {}) {
     secret: sessionSecret || 'development-only-secret',
     resave: false,
     saveUninitialized: false,
-    cookie: { httpOnly: true, sameSite: 'lax', secure: isProduction },
+    rolling: true,
+    cookie: { httpOnly: true, sameSite: 'lax', secure: isProduction, maxAge: sessionMaxAge },
   }));
   if (options.passport) {
     app.use(options.passport.initialize());
@@ -298,7 +428,7 @@ function createApp(options = {}) {
   }
 
   app.get('/', (req, res) => res.send(renderHome(resolveUser(req))));
-  app.get('/products', (req, res) => res.send(renderProducts()));
+  app.get('/products', (req, res) => res.send(renderProducts(resolveUser(req))));
   app.post('/cart/items', requireSameOrigin, (req, res) => {
     const product = products.find(candidate => candidate.id === req.body.productId);
     if (!product) return res.status(400).send('找不到指定商品');
@@ -307,7 +437,7 @@ function createApp(options = {}) {
     req.session.cart[product.id] = (req.session.cart[product.id] || 0) + 1;
     return res.redirect(303, '/cart');
   });
-  app.get('/cart', (req, res) => res.send(renderCart(req.session.cart)));
+  app.get('/cart', (req, res) => res.send(renderCart(req.session.cart, resolveUser(req))));
   app.post('/orders', requireSameOrigin, (req, res) => {
     const user = resolveUser(req);
     if (!user) return res.redirect(303, '/auth/google');
@@ -323,12 +453,71 @@ function createApp(options = {}) {
     const user = resolveUser(req);
     if (!user) return res.redirect(303, '/auth/google');
     const query = typeof req.query.query === 'string' ? req.query.query : '';
-    return res.send(renderOrders(orderStore.findByUser(user.id), query));
+    return res.send(renderOrders(orderStore.findByUser(user.id), query, user));
   });
   app.get('/profile', (req, res) => {
     const user = resolveUser(req);
     if (!user) return res.redirect(303, '/auth/google');
     return res.send(renderProfile(user));
+  });
+  app.get('/support', (req, res) => {
+    const history = Array.isArray(req.session.supportMessages) ? req.session.supportMessages : [];
+    return res.send(renderSupport(resolveUser(req), history));
+  });
+  app.post('/api/support/chat', requireSameOrigin, async (req, res) => {
+    const message = typeof req.body.message === 'string' ? req.body.message.trim() : '';
+    if (!message || message.length > 1000) {
+      return res.status(400).json({ error: '問題內容須為 1 到 1000 個字元。' });
+    }
+    if (!aiSupport) {
+      return res.status(503).json({ error: 'AI 客服尚未設定，請稍後再試。' });
+    }
+
+    const now = Date.now();
+    if (!allowSupportRequestFromIp(req.ip, now)) {
+      return res.status(429).json({ error: '提問次數過多，請稍後再試。' });
+    }
+    const recentRequests = Array.isArray(req.session.supportRequestTimes)
+      ? req.session.supportRequestTimes.filter(timestamp => now - timestamp < supportRateLimit.windowMs)
+      : [];
+    if (recentRequests.length >= supportRateLimit.maxRequests) {
+      return res.status(429).json({ error: '提問次數過多，請稍後再試。' });
+    }
+    req.session.supportRequestTimes = [...recentRequests, now];
+
+    const history = Array.isArray(req.session.supportMessages)
+      ? req.session.supportMessages.slice(-12)
+      : [];
+    try {
+      const reply = await aiSupport.reply({
+        message,
+        history,
+        user: resolveUser(req),
+        sessionId: req.sessionID,
+      });
+      if (typeof reply !== 'string' || !reply.trim()) throw new Error('AI customer service returned an empty reply');
+      req.session.supportMessages = [
+        ...history,
+        { role: 'user', content: message },
+        { role: 'assistant', content: reply.trim() },
+      ].slice(-12);
+      return res.json({ reply: reply.trim() });
+    } catch (error) {
+      console.error('AI customer service request failed:', error.message);
+      return res.status(502).json({ error: 'AI 客服暫時無法回覆，請稍後再試。' });
+    }
+  });
+  app.post('/logout', requireSameOrigin, (req, res, next) => {
+    res.clearCookie('connect.sid');
+    const destroySession = logoutError => {
+      req.session.destroy(error => {
+        if (logoutError || error) return next(logoutError || error);
+        return res.redirect(303, '/products');
+      });
+    };
+
+    if (typeof req.logout !== 'function') return destroySession();
+    return req.logout(error => destroySession(error));
   });
 
   return app;
