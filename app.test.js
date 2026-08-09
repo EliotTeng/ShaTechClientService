@@ -313,3 +313,27 @@ test('a cross-site request cannot change the cart', async () => {
 
   assert.equal(response.status, 403);
 });
+
+test('an Azure HTTPS request can change the cart through the trusted proxy', async () => {
+  const baseUrl = await startServer({
+    environment: {
+      WEBSITE_HOSTNAME: 'shop.example',
+      SESSION_SECRET: 'azure-test-session-secret',
+    },
+  });
+
+  const response = await fetch(`${baseUrl}/cart/items`, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/x-www-form-urlencoded',
+      origin: baseUrl.replace('http:', 'https:'),
+      'x-forwarded-proto': 'https',
+    },
+    body: 'productId=smart-plug',
+    redirect: 'manual',
+  });
+
+  assert.equal(response.status, 303);
+  assert.equal(response.headers.get('location'), '/cart');
+  assert.match(response.headers.get('set-cookie'), /; Secure;/);
+});
