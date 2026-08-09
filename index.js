@@ -2,6 +2,7 @@ require('dotenv').config();
 const passport = require('passport');
 const GoogleStrategy = require('passport-google-oauth20').Strategy;
 const { createApp } = require('./app');
+const { createAiSupport } = require('./ai-support');
 
 passport.serializeUser((user, done) => done(null, user));
 passport.deserializeUser((user, done) => done(null, user));
@@ -18,7 +19,8 @@ if (hasGoogleCredentials) {
   ));
 }
 
-const app = createApp({ passport });
+const aiSupport = createAiSupport();
+const app = createApp({ passport, aiSupport });
 
 if (hasGoogleCredentials) {
   app.get('/auth/google', passport.authenticate('google', { scope: ['profile', 'email'] }));
@@ -32,13 +34,6 @@ if (hasGoogleCredentials) {
     res.status(503).send('Google 登入尚未設定，請設定 CLIENT_ID 與 CLIENT_SECRET。');
   });
 }
-
-app.get('/logout', (req, res, next) => {
-  req.logout(error => {
-    if (error) return next(error);
-    return res.redirect('/products');
-  });
-});
 
 const port = Number.parseInt(process.env.PORT || '3000', 10);
 app.listen(port, () => {
