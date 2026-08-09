@@ -390,6 +390,8 @@ function createIpRateLimiter({ maxRequestsPerIp, windowMs, maxTrackedIps = 10_00
 }
 
 function createApp(options = {}) {
+  const environment = options.environment || process.env;
+  const isAzure = Boolean(environment.WEBSITE_HOSTNAME || environment.WEBSITE_SITE_NAME);
   const resolveUser = options.resolveUser || (req => req.user);
   const orderStore = options.orderStore || createInMemoryOrderStore();
   const aiSupport = options.aiSupport;
@@ -400,10 +402,10 @@ function createApp(options = {}) {
     ...options.supportRateLimit,
   };
   const allowSupportRequestFromIp = createIpRateLimiter(supportRateLimit);
-  const isProduction = options.isProduction ?? process.env.NODE_ENV === 'production';
-  const sessionSecret = options.sessionSecret || process.env.SESSION_SECRET;
+  const isProduction = options.isProduction ?? (environment.NODE_ENV === 'production' || isAzure);
+  const sessionSecret = options.sessionSecret || environment.SESSION_SECRET;
   const sessionMaxAge = options.sessionMaxAge || 7 * 24 * 60 * 60 * 1000;
-  const configuredTrustProxy = options.trustProxy ?? process.env.TRUST_PROXY ?? (isProduction ? 1 : false);
+  const configuredTrustProxy = options.trustProxy ?? environment.TRUST_PROXY ?? (isProduction ? 1 : false);
   const trustProxy = typeof configuredTrustProxy === 'string' && /^\d+$/.test(configuredTrustProxy)
     ? Number(configuredTrustProxy)
     : configuredTrustProxy;
